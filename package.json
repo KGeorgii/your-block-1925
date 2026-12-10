@@ -1,0 +1,20 @@
+{
+  "name": "your-block-1925",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "smoke": "bash smoke.sh",
+    "block": "tsx yourblock.ts",
+    "ingest:nyer": "tsx ingest.ts nyer",
+    "ingest:nyt": "tsx ingest.ts nyt",
+    "ingest:oldnyc": "tsx ingest.ts oldnyc"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2"
+  },
+  "devDependencies": {
+    "tsx": "^4",
+    "typescript": "^5",
+    "@types/node": "^22"
+  }
+}

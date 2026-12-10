@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#000000">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your Block, 1925 · screens</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- Screens for the room. ?mode= wall (default) | front | map | thennow | timeline | cycle. See displays.js. -->
+<div id="root"></div>
+<script type="module">
+import { start } from "./displays.js";
+start(document.getElementById("root"), new URLSearchParams(location.search).get("mode") || "wall");
+</script>
+</body>
+</html>

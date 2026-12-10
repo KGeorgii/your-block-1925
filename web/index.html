@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#000000">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your Block, 1925</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="wrap">
+  <div id="form-area">
+    <p class="brand">your_block/1925<span class="cur">_</span></p>
+    <p class="lede">Pick a block on the map. You get a magazine page about that block in 1925, written only from real archive records.</p>
+    <div id="picker" class="picker" role="application" aria-label="Map of New York. Click a block to pick it."></div>
+    <p class="hint" id="picked" aria-live="polite">Click any block. Dots are blocks someone already picked; click one to read its page.</p>
+    <form id="f">
+      <label>Your name for the byline <input id="byline" maxlength="40" placeholder="G"></label>
+      <button id="center" type="button" class="ghost">Pick the block at the map's center</button>
+      <button id="go" type="submit" disabled>Set the type</button>
+      <details class="typed">
+        <summary>Or type an address instead</summary>
+        <label>Address <input id="address" placeholder="350 5th Ave, Manhattan" autocomplete="off"></label>
+        <small>Only the block is kept. The address you type is not saved or shown.</small>
+      </details>
+    </form>
+    <p class="status" id="status" aria-live="polite"></p>
+  </div>
+  <div id="out"></div>
+  <p class="links">Screens for the room:
+    <a href="wall.html">newsstand wall</a> ·
+    <a href="wall.html?mode=front">front page</a> ·
+    <a href="wall.html?mode=map">city map</a> ·
+    <a href="wall.html?mode=thennow">then and now</a> ·
+    <a href="wall.html?mode=timeline">1925 timeline</a> ·
+    <a href="wall.html?mode=cycle">all, in turn</a></p>
+</main>
+<script type="module">
+import { sb, h, compose, getPage, renderPage, renderThenNow, baseMap, pageUrl, placeOf } from "./app.js";
+const $ = (id) => document.getElementById(id);
+let pick = null, marker = null;
+
+const show = async (id) => {
+  const p = await getPage(id);
+  const tn = renderThenNow(p);
+  $("out").replaceChildren(renderPage(p), tn ? h("section", { class: "tn-section" }, h("h2", {}, "Then and now"), tn) : "");
+  document.title = `${p.headline} · Your Block, 1925`;
+  $("out").scrollIntoView({ behavior: "smooth" });
+};
+const id = new URLSearchParams(location.search).get("id");
+if (id) show(id).catch((e) => ($("status").textContent = e.message));
+
+// ---- map picker
+const { L, map } = await baseMap($("picker"), { zoom: 13, center: [40.748, -73.985] });
+const choose = (latlng) => {
+  pick = { lat: +latlng.lat.toFixed(5), lon: +latlng.lng.toFixed(5) };
+  if (marker) marker.setLatLng(latlng);
+  else marker = L.circleMarker(latlng, { radius: 11, color: "#ffffff", weight: 3, fillColor: "#ffffff", fillOpacity: 0.3 }).addTo(map);
+  $("address").value = "";
+  $("picked").textContent = "Block picked. Add a byline if you like, then set the type.";
+  $("go").disabled = false;
+};
+map.on("click", (e) => choose(e.latlng));
+$("center").addEventListener("click", () => choose(map.getCenter()));
+$("address").addEventListener("input", () => { $("go").disabled = !$("address").value.trim() && !pick; });
+
+// blocks already on the stand
+const { data: done } = await sb.from("pages").select("id,lat,lon,headline,place").order("created_at", { ascending: false }).limit(300);
+for (const p of done || []) {
+  if (p.lat == null || p.lon == null) continue;
+  L.circleMarker([p.lat, p.lon], { radius: 6, color: "#d0d0d0", weight: 1, fillColor: "#d0d0d0", fillOpacity: 0.55 })
+    .bindPopup(h("div", {}, h("b", {}, p.headline || ""), h("br"), placeOf(p), h("br"), h("a", { href: pageUrl(p.id) }, "Read the page")))
+    .addTo(map);
+}
+
+// ---- compose
+const lines = ["Finding the block…", "Pulling Wikipedia, Commons and city records…", "Searching the 1925 New Yorker and the Times…", "The editor is writing…", "Setting the type…"];
+$("f").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const typed = $("address").value.trim();
+  const where = typed ? { address: typed } : pick;
+  if (!where) return;
+  $("go").disabled = true;
+  let i = 0; $("status").textContent = lines[0];
+  const t = setInterval(() => ($("status").textContent = lines[Math.min(++i, lines.length - 1)]), 4000);
+  try {
+    const r = await compose(where, $("byline").value);
+    history.replaceState(null, "", `?id=${r.id}`);
+    await show(r.id);
+    $("status").textContent = r.cached ? "Someone already made this block, so here is their page." : "";
+  } catch (e) {
+    $("status").textContent = `That didn't work: ${e.message}`;
+  } finally { clearInterval(t); $("go").disabled = false; }
+});
+</script>
+</body>
+</html>
